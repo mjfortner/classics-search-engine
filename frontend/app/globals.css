@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+  }
+}
+
+@layer components {
+  .greek-text {
+    font-family: "GFS Didot", Georgia, serif;
+    font-size: 1.1em;
+    line-height: 1.8;
+  }
+
+  .latin-text {
+    font-family: Georgia, serif;
+    font-style: italic;
+    line-height: 1.8;
+  }
+
+  .citation {
+    font-variant: small-caps;
+    letter-spacing: 0.05em;
+  }
+}
+
+/* Custom scrollbar for scholarly feel */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f5f0e6;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #8b4513;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #6b3410;
+}
