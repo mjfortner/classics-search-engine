@@ -94,6 +94,26 @@ GUTENBERG_TEXTS = {
     },
 }
 
+# Author context for embedding enrichment (philosophical schools, traditions, etc.)
+AUTHOR_CONTEXT = {
+    "Homer": "ancient Greek epic poet, foundational Western literature",
+    "Marcus Aurelius": "Roman Emperor, Stoic philosopher, Stoicism",
+    "Plato": "ancient Greek philosopher, Socratic dialogues, Western philosophy",
+    "Niccolo Machiavelli": "Renaissance political philosopher, realpolitik",
+    "Michel de Montaigne": "French Renaissance essayist, skepticism, humanism",
+    "Thomas Aquinas": "Medieval scholastic philosopher, Catholic theology, Aristotelianism",
+    "Seneca": "Roman Stoic philosopher, Stoicism",
+    "Epictetus": "Greek Stoic philosopher, Stoicism",
+    "Aristotle": "ancient Greek philosopher, logic, ethics, metaphysics",
+    "Cicero": "Roman statesman, orator, Stoic and Academic philosophy",
+    "Virgil": "Roman poet, Latin epic poetry",
+    "Ovid": "Roman poet, mythology, transformation",
+    "Herodotus": "ancient Greek historian, Father of History",
+    "Thucydides": "ancient Greek historian, political realism",
+    "Plutarch": "Greek biographer, moral philosophy",
+    "Augustine": "Christian theologian, Church Father, Neoplatonism",
+}
+
 # Character lists for known works
 KNOWN_CHARACTERS = {
     "Iliad": ["Achilles", "Hector", "Agamemnon", "Patroclus", "Priam", "Helen",
@@ -167,7 +187,7 @@ async def fetch_gutenberg_text(gutenberg_id: str) -> str:
         return response.text
 
 
-def strip_gutenberg_boilerplate(text: str) -> str:
+def strip_gutenberg_boilerplate(text: str, work_title: str = "") -> str:
     """Remove Project Gutenberg header and footer."""
     # Find start of actual content
     start_markers = [
@@ -180,11 +200,29 @@ def strip_gutenberg_boilerplate(text: str) -> str:
     for marker in start_markers:
         idx = text.find(marker)
         if idx != -1:
-            # Find the next double newline after the marker
-            end_of_header = text.find("\n\n", idx)
-            if end_of_header != -1:
-                start_idx = end_of_header + 2
+            # Find the end of the marker line
+            end_of_line = text.find("\n", idx)
+            if end_of_line != -1:
+                start_idx = end_of_line + 1
                 break
+
+    # Skip past any "Produced by" preamble and editorial notes
+    # Look for multiple newlines followed by actual content
+    remaining = text[start_idx:]
+
+    # Work-specific content markers
+    content_markers = {
+        "Summa Theologica": "QUESTION 1",
+        "default": None
+    }
+
+    marker_key = next((k for k in content_markers if k in work_title), "default")
+    content_start = content_markers.get(marker_key)
+
+    if content_start:
+        content_idx = remaining.find(content_start)
+        if content_idx != -1:
+            start_idx = start_idx + content_idx
 
     # Find end of actual content
     end_markers = [
@@ -407,7 +445,7 @@ async def ingest_gutenberg_text(gutenberg_id: str, clear_existing: bool = False)
 
     # Clean
     print("  Cleaning...")
-    clean_text = strip_gutenberg_boilerplate(raw_text)
+    clean_text = strip_gutenberg_boilerplate(raw_text, metadata['title'])
 
     # Extract structure
     print("  Extracting structure...")
@@ -431,8 +469,9 @@ async def ingest_gutenberg_text(gutenberg_id: str, clear_existing: bool = False)
         if (i + 1) % 20 == 0:
             print(f"    Progress: {i + 1}/{len(all_chunks)}")
 
-        # Generate embedding
-        embed_text = f"{chunk.text} {' '.join(chunk.themes)} {' '.join(chunk.characters)}"
+        # Generate embedding with author/work context for better semantic matching
+        author_context = AUTHOR_CONTEXT.get(metadata['author'], metadata['author'])
+        embed_text = f"{metadata['author']}, {author_context}, {metadata['title']}: {chunk.text}"
         try:
             embedding = await get_embedding(embed_text)
         except Exception as e:
